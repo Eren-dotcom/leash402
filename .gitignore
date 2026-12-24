@@ -5,3 +5,6 @@ node_modules/
 *.secret
 app/.merchant-store.json
 .DS_Store
+
+# binary media (logo/video/thumbnail) — uploaded via browser, snapshot push is text-only
+assets/

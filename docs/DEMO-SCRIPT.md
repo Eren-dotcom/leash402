@@ -11,11 +11,11 @@ button; revoke is an owner CLI command.
 | 16–25s | Terminal: agent client GET, real HTTP 402 challenge JSON | "The paid API answers 402 with a price, merchant and request ID. The agent client checks them against pinned config before signing." |
 | 25–37s | Terminal: pay through mandate, tx hash printed | "It pays 1 XLM through the mandate — not from a wallet it controls." |
 | 37–48s | Retry with tx hash, merchant verifies Payment event, Horizon ledger stats + receipt JSON | "The merchant verifies the on-chain Payment event, then serves live Horizon ledger and fee stats." |
-| 48–57s | Explorer page for the actual pay tx `9de7867d…` | "That payment is a real testnet transaction. Check it." |
+| 48–57s | Explorer page for the actual pay tx `6bdb4fbc…` (v2 proof mandate `CAKFCIM3…XKEGH`) | "That payment is a real testnet transaction. Check it." |
 | 57–68s | Over-cap attempt terminal, contract error #10, on-screen label "simulation revert — no tx hash" | "Over the per-call cap, the mandate reverts. This is a simulation rejection; no transaction was submitted." |
 | 68–78s | Disposable mandate: owner revoke CLI, post-revoke pay rejected, withdraw tx | "The owner revokes with their own key. Later payments revert, unspent funds come back." |
 | 78–86s | Dashboard cards again: allowlist, caps, expiry, revoked state | "Allowlist, caps, expiry, revoke — enforced by the contract, not the prompt." |
-| 86–90s | Hero line, repo URL | "leash402. Testnet only, unaudited, x402-style — not x402-compliant." |
+| 86–90s | Hero line, repo URL | "leash402. Testnet only, unaudited. x402 v2 headers, custom mandate scheme, self-facilitator." |
 
 ## Logo brief
 

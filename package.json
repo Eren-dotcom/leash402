@@ -1,0 +1,17 @@
+{
+  "name": "leash402",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Leash402: capped Soroban payment mandate for AI agents + x402-style paid API (Stellar testnet)",
+  "scripts": {
+    "test": "node --test app/*.test.mjs",
+    "merchant": "node app/merchant.mjs",
+    "agent": "node app/agent.mjs",
+    "demo": "bash scripts/demo.sh"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "license": "MIT"
+}

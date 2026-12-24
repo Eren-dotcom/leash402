@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash402 — agent payment mandate (Stellar testnet)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 760px; padding: 0 1rem; line-height: 1.5; }
+  code { word-break: break-all; }
+  .card { border: 1px solid #ccc; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  .bar { background: #eee; border-radius: 4px; height: 14px; overflow: hidden; }
+  .bar > div { background: #2563eb; height: 100%; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ddd; padding: .4rem .5rem; text-align: left; vertical-align: top; }
+  .muted { color: #666; font-size: .9em; }
+</style>
+</head>
+<body>
+<h1>Leash402</h1>
+<p>An owner pre-funds one Soroban mandate contract. An AI agent can pay only
+allowlisted merchants, within per-call and total caps, until expiry or revoke.
+The agent never holds the owner's key. Testnet only, unaudited.</p>
+<div id="app">Loading <code>data.json</code>… (serve this folder, e.g. <code>npx serve dashboard</code>)</div>
+<script>
+const xlm = (stroops) => (Number(stroops) / 1e7).toLocaleString(undefined, {maximumFractionDigits: 7}) + " XLM";
+const short = (s) => s ? s.slice(0, 6) + "…" + s.slice(-6) : "";
+fetch("data.json").then(r => r.json()).then(d => {
+  const spentPct = Math.min(100, 100 * Number(d.spent) / Number(d.totalCap));
+  const txRows = d.proof ? Object.entries(d.proof.transactions).map(([k, t]) =>
+    `<tr><td>${k}</td><td><a href="${t.explorer}">${short(t.hash)}</a></td><td>${t.proves}</td></tr>`).join("") : "";
+  const rejRows = d.proof ? Object.entries(d.proof.rejectedAttempts).map(([k, t]) =>
+    `<tr><td>${k}</td><td colspan="2">rejected in simulation — contract error #${t.contractErrorCode} (${t.contractError})</td></tr>`).join("") : "";
+  document.getElementById("app").innerHTML = `
+    <div class="card">
+      <h2>Live demo mandate</h2>
+      <p>Contract: <a href="${d.explorer}"><code>${d.mandateContract}</code></a><br>
+      Owner: <code>${d.owner}</code><br>
+      Agent: <code>${d.agent}</code><br>
+      Allowlisted merchant: <code>${d.merchant}</code><br>
+      Token: native XLM (SAC <code>${d.token}</code>)<br>
+      Per-call cap: ${xlm(d.perCallCap)} · Total cap: ${xlm(d.totalCap)} · Price per API call: ${xlm(d.price)}<br>
+      Expiry: ${new Date(d.expiryUnix * 1000).toISOString()} · Revoked: ${d.revoked}</p>
+      <p>Spent ${xlm(d.spent)} of ${xlm(d.totalCap)} total cap · contract balance ${xlm(d.balance)}</p>
+      <div class="bar"><div style="width:${spentPct}%"></div></div>
+      <p class="muted">Snapshot generated ${d.generatedAt}. For live state, open the contract on the explorer
+      or call <code>status()</code> — this page does not fake live data.</p>
+    </div>
+    <div class="card">
+      <h2>How revoke works</h2>
+      <p>The owner calls <code>revoke()</code> — every later <code>pay()</code> reverts with
+      <code>Revoked</code> — then <code>withdraw()</code> returns the unspent balance.
+      Maximum loss is always the amount pre-funded, further bounded by the caps.</p>
+    </div>
+    <div class="card">
+      <h2>Proof mandate transactions (separate contract, ends revoked + withdrawn)</h2>
+      <table><tr><th>Step</th><th>Tx</th><th>What it proves</th></tr>${txRows}${rejRows}</table>
+    </div>`;
+}).catch(e => document.getElementById("app").textContent = "Could not load data.json: " + e);
+</script>
+</body>
+</html>

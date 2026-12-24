@@ -1,0 +1,128 @@
+{
+  "network": "testnet",
+  "generatedAt": "2026-12-24T13:22:24.913Z",
+  "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "tokenNote": "native XLM via Stellar Asset Contract",
+  "proofMandate": {
+    "contractId": "CCKQOJAXHPM65IK46CI3LVH6B7F4VDQ34D5II4KH6AMGM5ZCPZA63FPZ",
+    "explorer": "https://stellar.expert/explorer/testnet/contract/CCKQOJAXHPM65IK46CI3LVH6B7F4VDQ34D5II4KH6AMGM5ZCPZA63FPZ",
+    "owner": "GD6GNPTHWG4CHH2WVEYLZGTZD5N2HGV47CHEUPMIRANGJY735SBUQQGZ",
+    "agent": "GDLCEYUHULK6RTWZ4GMTTAERYPPX3BVI6ASIT6QJPRNKQ2DYW3MSI2XP",
+    "merchant": "GDXOVEWTKWRFVOWCEYLBWXC32VMDSR24WLO4KSQSBRXMMYKJ53KSAS3B",
+    "perCallCapStroops": "20000000",
+    "totalCapStroops": "50000000",
+    "depositStroops": "100000000",
+    "priceStroops": "10000000",
+    "expiryUnix": 1798723344
+  },
+  "transactions": {
+    "init": {
+      "hash": "1975bfa355079e1b8366e761bdb37324488a08932ace775335d9aa85fcbcd1c1",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1975bfa355079e1b8366e761bdb37324488a08932ace775335d9aa85fcbcd1c1",
+      "proves": "Mandate created: agent bound, merchant allowlisted, per-call cap 2 XLM, total cap 5 XLM, 7-day expiry"
+    },
+    "deposit": {
+      "hash": "7a36fa6a93fe0b089745becb27f48fca6d2edf2bfa1e6d61dc7824525b0badc0",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7a36fa6a93fe0b089745becb27f48fca6d2edf2bfa1e6d61dc7824525b0badc0",
+      "proves": "Owner pre-funded the mandate with 10 XLM (the agent's maximum possible spend)"
+    },
+    "agentPayVia402": {
+      "hash": "9de7867d7ec79b392bb33a608c5e7ee5b6e241b4ab0464615505164306d2b84e",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/9de7867d7ec79b392bb33a608c5e7ee5b6e241b4ab0464615505164306d2b84e",
+      "proves": "Agent paid 1 XLM through the mandate after HTTP 402; merchant verified the on-chain Payment event (contract, merchant, token, amount, request_id) before serving data"
+    },
+    "revoke": {
+      "hash": "0716f154457e0fe1f8801d55f0a45b780512edefb643c2f7d4b3a4477e37366b",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/0716f154457e0fe1f8801d55f0a45b780512edefb643c2f7d4b3a4477e37366b",
+      "proves": "Owner revoked the mandate"
+    },
+    "withdraw": {
+      "hash": "a7c497942d5df596c67407f3711ce9edda965d358483951b6c5940e3721c660c",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a7c497942d5df596c67407f3711ce9edda965d358483951b6c5940e3721c660c",
+      "proves": "Owner withdrew the unspent balance",
+      "returnedStroops": "90000000"
+    }
+  },
+  "rejectedAttempts": {
+    "overPerCallCap": {
+      "kind": "simulation (rejected before submission; no tx hash exists)",
+      "command": "stellar contract invoke --id CCKQOJAXHPM65IK46CI3LVH6B7F4VDQ34D5II4KH6AMGM5ZCPZA63FPZ --network testnet --source <agent> -- pay --merchant GDXOVEWTKWRFVOWCEYLBWXC32VMDSR24WLO4KSQSBRXMMYKJ53KSAS3B --amount 30000000 --request_id proof-over-cap",
+      "error": "HostError: Error(Contract, #10)",
+      "contractErrorCode": 10,
+      "contractError": "PerCallCapExceeded",
+      "expectedError": "PerCallCapExceeded",
+      "matchesExpected": true
+    },
+    "nonAllowlistedMerchant": {
+      "kind": "simulation (rejected before submission; no tx hash exists)",
+      "command": "stellar contract invoke --id CCKQOJAXHPM65IK46CI3LVH6B7F4VDQ34D5II4KH6AMGM5ZCPZA63FPZ --network testnet --source <agent> -- pay --merchant GAWHKEZOJ67EY7FEKW2JN4U7SPDXVWJ3Y2EEW44EGI7SWYWFMQBYO6U6 --amount 10000000 --request_id proof-stranger",
+      "error": "HostError: Error(Contract, #9)",
+      "contractErrorCode": 9,
+      "contractError": "NotAllowlisted",
+      "expectedError": "NotAllowlisted",
+      "matchesExpected": true
+    },
+    "replayedRequestId": {
+      "kind": "simulation (rejected before submission; no tx hash exists)",
+      "command": "stellar contract invoke --id CCKQOJAXHPM65IK46CI3LVH6B7F4VDQ34D5II4KH6AMGM5ZCPZA63FPZ --network testnet --source <agent> -- pay --merchant GDXOVEWTKWRFVOWCEYLBWXC32VMDSR24WLO4KSQSBRXMMYKJ53KSAS3B --amount 10000000 --request_id req-7081c6f1-e3d2-4beb-83c5-c5d274bb4522",
+      "error": "HostError: Error(Contract, #12)",
+      "contractErrorCode": 12,
+      "contractError": "ReplayRequest",
+      "expectedError": "ReplayRequest",
+      "matchesExpected": true
+    },
+    "payAfterRevoke": {
+      "kind": "simulation (rejected before submission; no tx hash exists)",
+      "command": "stellar contract invoke --id CCKQOJAXHPM65IK46CI3LVH6B7F4VDQ34D5II4KH6AMGM5ZCPZA63FPZ --network testnet --source <agent> -- pay --merchant GDXOVEWTKWRFVOWCEYLBWXC32VMDSR24WLO4KSQSBRXMMYKJ53KSAS3B --amount 10000000 --request_id proof-after-revoke",
+      "error": "HostError: Error(Contract, #7)",
+      "contractErrorCode": 7,
+      "contractError": "Revoked",
+      "expectedError": "Revoked",
+      "matchesExpected": true
+    }
+  },
+  "merchantChecks": {
+    "paidFlow": {
+      "requestId": "req-7081c6f1-e3d2-4beb-83c5-c5d274bb4522",
+      "merchantServedData": true,
+      "receiptSpentTotal": "10000000"
+    },
+    "idempotentRetryStatus": 200,
+    "replayedTxForNewRequestStatus": 409,
+    "forgedTxStatus": 402
+  },
+  "finalStatus": {
+    "balance": "0",
+    "config": {
+      "agent": "GDLCEYUHULK6RTWZ4GMTTAERYPPX3BVI6ASIT6QJPRNKQ2DYW3MSI2XP",
+      "allowlist": [
+        "GDXOVEWTKWRFVOWCEYLBWXC32VMDSR24WLO4KSQSBRXMMYKJ53KSAS3B"
+      ],
+      "expiry": "1798723344",
+      "owner": "GD6GNPTHWG4CHH2WVEYLZGTZD5N2HGV47CHEUPMIRANGJY735SBUQQGZ",
+      "per_call_cap": "20000000",
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "total_cap": "50000000"
+    },
+    "revoked": true,
+    "spent": "10000000"
+  },
+  "demoMandate": {
+    "network": "testnet",
+    "mandateContract": "CBDBBXCOAYDTNSSNQTSH5TE6BSIJQGLRJPICQEPQOMAWFA3HQZIRKD2D",
+    "merchant": "GDXOVEWTKWRFVOWCEYLBWXC32VMDSR24WLO4KSQSBRXMMYKJ53KSAS3B",
+    "owner": "GD6GNPTHWG4CHH2WVEYLZGTZD5N2HGV47CHEUPMIRANGJY735SBUQQGZ",
+    "agent": "GDLCEYUHULK6RTWZ4GMTTAERYPPX3BVI6ASIT6QJPRNKQ2DYW3MSI2XP",
+    "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "price": "10000000",
+    "perCallCap": "20000000",
+    "totalCap": "50000000",
+    "expiryUnix": 1800710580,
+    "explorer": "https://stellar.expert/explorer/testnet/contract/CBDBBXCOAYDTNSSNQTSH5TE6BSIJQGLRJPICQEPQOMAWFA3HQZIRKD2D",
+    "note": "Live demo mandate (not revoked). The proof mandate above ends revoked + withdrawn; this one backs deployment.json, the dashboard and scripts/demo.sh.",
+    "initTx": "a3a7756a3c33870e198b6fa39328be4a7d4d66367bd8375a1e89951c7893c1f0",
+    "depositTx": "259f5e1b6cda08b2cb1083c55ade99b4b4359726e7ccb1f909f830ca8d733835",
+    "demoPayTx": "7865f1b0aad50561a5fb06db3e6ed46d8e6c9d236e96507ada636abe9b50360b",
+    "demoPayNote": "scripts/demo.sh run: merchant 402 -> agent paid 1 XLM via demo mandate -> merchant verified Payment event -> data served"
+  }
+}

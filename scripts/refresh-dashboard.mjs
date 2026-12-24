@@ -12,6 +12,8 @@ const status = await simulateContract({
   secret: process.env.AGENT_SECRET, contractId: dash.mandateContract, fn: "status",
 });
 dash.spent = status.returnValue.spent.toString();
+dash.epochSpent = status.returnValue.epoch_spent?.toString() ?? dash.epochSpent ?? "0";
+dash.epochStart = Number(status.returnValue.epoch_start ?? dash.epochStart ?? 0);
 dash.balance = status.returnValue.balance.toString();
 dash.revoked = status.returnValue.revoked;
 dash.generatedAt = new Date().toISOString();

@@ -1,12 +1,14 @@
 // Leash402 testnet proof run.
 //
-// Expects a freshly deployed (uninitialized) mandate contract and
+// Expects a freshly deployed mandate contract (constructor-initialized
+// by scripts/deploy.mjs) and
 // friendbot-funded testnet identities in env:
 //   CONTRACT_ID, OWNER_SECRET, AGENT_SECRET,
 //   OWNER_ADDR, AGENT_ADDR, MERCHANT_ADDR, STRANGER_ADDR
 // Secrets are used in-process only and never written to disk or printed.
 //
-// Flow: init -> deposit 10 XLM -> merchant 402 -> agent pays 1 XLM ->
+// Flow: assert constructor config -> deposit 10 XLM -> merchant 402 ->
+// agent pays 1 XLM ->
 // merchant verifies Payment event -> rejected attempts (simulation) ->
 // revoke -> post-revoke pay rejected -> withdraw unspent 9 XLM.
 // Writes TESTNET_PROOF.json (merged by deploy-and-proof.sh with the
@@ -15,24 +17,25 @@ import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import { invokeContract, simulateContract } from "../app/invoke.mjs";
 import { createMerchant } from "../app/merchant.mjs";
-import { runAgent } from "../app/agent.mjs";
+import { explorerContract, explorerTx } from "../app/network.mjs";
+import { readFileSync, existsSync } from "node:fs";
+import { runAgentX402 } from "../app/x402.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const env = process.env;
 const XLM = 10_000_000n;
 const TOKEN = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"; // native XLM SAC, testnet
 const contractId = env.CONTRACT_ID;
-const explorerTx = (h) => `https://stellar.expert/explorer/testnet/tx/${h}`;
 const addr = (a) => new Address(a).toScVal();
 const i128 = (n) => nativeToScVal(BigInt(n), { type: "i128" });
 
 const ERROR_NAMES = {
   7: "Revoked", 8: "Expired", 9: "NotAllowlisted",
   10: "PerCallCapExceeded", 11: "TotalCapExceeded", 12: "ReplayRequest",
-  13: "InsufficientBalance",
+  13: "InsufficientBalance", 18: "EpochCapExceeded",
 };
 
 const proof = {
@@ -42,12 +45,14 @@ const proof = {
   tokenNote: "native XLM via Stellar Asset Contract",
   proofMandate: {
     contractId,
-    explorer: `https://stellar.expert/explorer/testnet/contract/${contractId}`,
+    explorer: explorerContract(contractId),
     owner: env.OWNER_ADDR,
     agent: env.AGENT_ADDR,
     merchant: env.MERCHANT_ADDR,
     perCallCapStroops: (2n * XLM).toString(),
     totalCapStroops: (5n * XLM).toString(),
+    epochCapStroops: (3n * XLM).toString(),
+    epochSeconds: 86_400,
     depositStroops: (10n * XLM).toString(),
     priceStroops: XLM.toString(),
   },
@@ -82,20 +87,32 @@ async function rejectedAttempt(key, merchantAddr, amount, requestId, expectCode)
   if (code !== expectCode) throw new Error(`${key}: expected error #${expectCode}, got #${code}: ${sim.error}`);
 }
 
-// 1. init + deposit
-const expiry = Math.floor(Date.now() / 1000) + 7 * 24 * 3600;
+// 1. Assert constructor config, then deposit. The create-contract tx
+// (with constructor args) is the init proof; deploy.mjs recorded it.
+const expiry = Number(env.EXPIRY_UNIX);
 proof.proofMandate.expiryUnix = expiry;
-let r = await invokeContract({
-  secret: env.OWNER_SECRET, contractId, fn: "init",
-  args: [
-    addr(env.OWNER_ADDR), addr(env.AGENT_ADDR), addr(TOKEN),
-    i128(2n * XLM), i128(5n * XLM),
-    xdr.ScVal.scvVec([addr(env.MERCHANT_ADDR)]),
-    nativeToScVal(BigInt(expiry), { type: "u64" }),
-  ],
-});
-record("init", r.hash, "Mandate created: agent bound, merchant allowlisted, per-call cap 2 XLM, total cap 5 XLM, 7-day expiry");
+const cfgSim = await simulateContract({ secret: env.OWNER_SECRET, contractId, fn: "config" });
+if (!cfgSim.ok) throw new Error(`config() failed: ${cfgSim.error}`);
+const cfg = cfgSim.returnValue;
+const assertEq = (label, got, want) => {
+  if (String(got) !== String(want)) throw new Error(`config ${label}: got ${got}, want ${want}`);
+};
+assertEq("owner", cfg.owner, env.OWNER_ADDR);
+assertEq("agent", cfg.agent, env.AGENT_ADDR);
+assertEq("token", cfg.token, TOKEN);
+assertEq("per_call_cap", cfg.per_call_cap, 2n * XLM);
+assertEq("total_cap", cfg.total_cap, 5n * XLM);
+assertEq("epoch_cap", cfg.epoch_cap, 3n * XLM);
+assertEq("expiry", cfg.expiry, expiry);
+if (env.DEPLOY_JSON && existsSync(env.DEPLOY_JSON)) {
+  const dep = JSON.parse(readFileSync(env.DEPLOY_JSON, "utf8"));
+  if (dep.contractId === contractId && dep.createTx) {
+    record("init", dep.createTx, "Contract created with constructor args: agent bound, merchant allowlisted, per-call cap 2 XLM, total cap 5 XLM, epoch cap 3 XLM/day, expiry set atomically at deploy");
+  }
+}
+console.log("constructor config asserted on-chain");
 
+let r;
 r = await invokeContract({
   secret: env.OWNER_SECRET, contractId, fn: "deposit", args: [i128(10n * XLM)],
 });
@@ -111,7 +128,11 @@ const server = createServer(handle);
 await new Promise((res) => server.listen(0, res));
 const url = `http://localhost:${server.address().port}/paid/report`;
 try {
-  const { challenge, txHash, body } = await runAgent({ merchantUrl: url, agentSecret: env.AGENT_SECRET });
+  const { challenge, txHash, body } = await runAgentX402({
+    merchantUrl: url,
+    agentSecret: env.AGENT_SECRET,
+    expected: { mandateContract: contractId, merchant: env.MERCHANT_ADDR, token: TOKEN, maxPrice: (2n * XLM).toString() },
+  });
   record("agentPayVia402", txHash, "Agent paid 1 XLM through the mandate after HTTP 402; merchant verified the on-chain Payment event (contract, merchant, token, amount, request_id) before serving data");
   proof.merchantChecks.paidFlow = {
     requestId: challenge.request_id,

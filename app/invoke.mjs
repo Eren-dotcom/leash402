@@ -2,13 +2,12 @@
 import {
   Contract,
   Keypair,
-  Networks,
   TransactionBuilder,
   BASE_FEE,
   rpc,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import { RPC_URL } from "./verify.mjs";
+import { NETWORK_PASSPHRASE, RPC_URL } from "./network.mjs";
 
 async function buildTx(secret, contractId, fn, args, rpcUrl) {
   const keypair = Keypair.fromSecret(secret);
@@ -16,7 +15,7 @@ async function buildTx(secret, contractId, fn, args, rpcUrl) {
   const account = await server.getAccount(keypair.publicKey());
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: NETWORK_PASSPHRASE,
   })
     .addOperation(new Contract(contractId).call(fn, ...args))
     .setTimeout(120)

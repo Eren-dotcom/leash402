@@ -6,7 +6,8 @@
 // 402 challenge the merchant issued. Anything else is rejected.
 import { Address, StrKey, rpc, scValToNative } from "@stellar/stellar-sdk";
 
-export const RPC_URL = process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
+import { RPC_URL } from "./network.mjs";
+export { RPC_URL };
 
 const val = (x) => (typeof x === "function" ? x() : x);
 

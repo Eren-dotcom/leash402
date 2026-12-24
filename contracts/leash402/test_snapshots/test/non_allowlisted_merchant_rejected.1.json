@@ -47,7 +47,6 @@
         }
       ]
     ],
-    [],
     [
       [
         "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
@@ -55,7 +54,7 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDR4",
-              "function_name": "init",
+              "function_name": "__constructor",
               "args": [
                 {
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
@@ -71,6 +70,12 @@
                 },
                 {
                   "i128": "250"
+                },
+                {
+                  "i128": "150"
+                },
+                {
+                  "u64": "3600"
                 },
                 {
                   "vec": [
@@ -289,6 +294,22 @@
                           },
                           {
                             "key": {
+                              "symbol": "epoch_cap"
+                            },
+                            "val": {
+                              "i128": "150"
+                            }
+                          },
+                          {
+                            "key": {
+                              "symbol": "epoch_seconds"
+                            },
+                            "val": {
+                              "u64": "3600"
+                            }
+                          },
+                          {
+                            "key": {
                               "symbol": "expiry"
                             },
                             "val": {
@@ -328,6 +349,30 @@
                             }
                           }
                         ]
+                      }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
+                            "symbol": "EpochSpent"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "i128": "0"
+                      }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
+                            "symbol": "EpochStart"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "u64": "1000"
                       }
                     },
                     {

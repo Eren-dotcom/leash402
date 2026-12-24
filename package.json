@@ -8,10 +8,21 @@
     "test": "node --test app/*.test.mjs",
     "merchant": "node app/merchant.mjs",
     "agent": "node app/agent.mjs",
-    "demo": "bash scripts/demo.sh"
+    "demo": "bash scripts/demo.sh",
+    "dashboard": "node scripts/serve-dashboard.mjs",
+    "injection-demo": "node scripts/prompt-injection-demo.mjs",
+    "mcp": "node mcp/server.mjs",
+    "mcp-demo": "node mcp/demo-client.mjs"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^17.5.0"
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@x402/core": "^2.35.0",
+    "@x402/stellar": "^2.35.0",
+    "zod": "^4.6.7"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  }
 }

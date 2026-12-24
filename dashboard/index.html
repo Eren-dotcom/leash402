@@ -3,58 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leash402 — agent payment mandate (Stellar testnet)</title>
+<title>leash402 — an agent can pay, it cannot spend freely</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 760px; padding: 0 1rem; line-height: 1.5; }
-  code { word-break: break-all; }
-  .card { border: 1px solid #ccc; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
-  .bar { background: #eee; border-radius: 4px; height: 14px; overflow: hidden; }
-  .bar > div { background: #2563eb; height: 100%; }
+  :root { --bg:#101827; --surface:#192538; --ink:#F4F8F7; --teal:#24D6B3; --amber:#F4BB55; --red:#F26D6D; --muted:#9FB3C8; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--ink); margin: 0 auto; max-width: 920px; padding: 2rem 1rem 3rem; line-height: 1.55; }
+  h1 { font-size: 2rem; margin: .2rem 0; }
+  .hero { font-size: 1.35rem; font-weight: 650; margin: .4rem 0 1rem; }
+  .pill { display:inline-block; border:1px solid var(--amber); color:var(--amber); border-radius:999px; padding:.1rem .6rem; font-size:.8rem; font-weight:700; letter-spacing:.06em; }
+  .pill.live { border-color: var(--teal); color: var(--teal); }
+  .pill.snapshot { border-color: var(--muted); color: var(--muted); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin:1rem 0; }
+  .card { background: var(--surface); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  .stat { background: var(--surface); border-radius: 12px; padding: 1rem; }
+  .stat .label { color: var(--muted); font-size:.85rem; text-transform:uppercase; letter-spacing:.05em; }
+  .stat .value { font-size:1.6rem; font-weight:700; }
+  .bar { background:#0B1220; border-radius:4px; height:14px; overflow:hidden; margin:.4rem 0; }
+  .bar > div { background: var(--teal); height:100%; }
+  .bar.epoch > div { background: var(--amber); }
+  code { word-break: break-all; color: var(--ink); }
+  a { color: var(--teal); }
   table { border-collapse: collapse; width: 100%; }
-  td, th { border-bottom: 1px solid #ddd; padding: .4rem .5rem; text-align: left; vertical-align: top; }
-  .muted { color: #666; font-size: .9em; }
+  td, th { border-bottom: 1px solid #2A3A52; padding:.45rem .5rem; text-align:left; vertical-align:top; }
+  .muted { color: var(--muted); font-size:.92em; }
+  .revoked { color: var(--red); font-weight:700; }
+  pre { background:#0B1220; padding:.8rem; border-radius:8px; overflow-x:auto; }
+  button { background:var(--surface); color:var(--ink); border:1px solid var(--teal); border-radius:8px; padding:.35rem .8rem; cursor:pointer; }
 </style>
 </head>
 <body>
-<h1>Leash402</h1>
-<p>An owner pre-funds one Soroban mandate contract. An AI agent can pay only
-allowlisted merchants, within per-call and total caps, until expiry or revoke.
-The agent never holds the owner's key. Testnet only, unaudited.</p>
-<div id="app">Loading <code>data.json</code>… (serve this folder, e.g. <code>npx serve dashboard</code>)</div>
+<span class="pill">TESTNET</span> <span id="freshness" class="pill snapshot">SNAPSHOT</span>
+<h1>leash402</h1>
+<p class="hero">An agent can pay. It cannot spend freely.</p>
+<p>An owner pre-funds one Soroban mandate contract. A scripted agent client
+can pay only allowlisted merchants, within per-call, epoch and total caps,
+until expiry or revoke. The agent client never holds the owner's key; its
+own funded wallet only pays transaction fees and cannot move mandate funds
+outside those rules. Testnet only, unaudited.</p>
+<div id="app">Loading mandate data…</div>
 <script>
-const xlm = (stroops) => (Number(stroops) / 1e7).toLocaleString(undefined, {maximumFractionDigits: 7}) + " XLM";
-const short = (s) => s ? s.slice(0, 6) + "…" + s.slice(-6) : "";
-fetch("data.json").then(r => r.json()).then(d => {
-  const spentPct = Math.min(100, 100 * Number(d.spent) / Number(d.totalCap));
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const xlm = (stroops) => stroops == null ? "—" : (Number(stroops) / 1e7).toLocaleString(undefined, {maximumFractionDigits: 7}) + " XLM";
+const short = (s) => s ? esc(s.slice(0, 6)) + "…" + esc(s.slice(-6)) : "";
+const pct = (a, b) => b > 0 ? Math.min(100, 100 * Number(a) / Number(b)) : 0;
+
+function render(d, live) {
+  const remaining = Math.min(Number(d.totalCap) - Number(d.spent), Number(d.balance));
   const txRows = d.proof ? Object.entries(d.proof.transactions).map(([k, t]) =>
-    `<tr><td>${k}</td><td><a href="${t.explorer}">${short(t.hash)}</a></td><td>${t.proves}</td></tr>`).join("") : "";
+    `<tr><td>${esc(k)}</td><td><a href="${esc(t.explorer)}">${short(t.hash)}</a></td><td>${esc(t.proves)}</td></tr>`).join("") : "";
   const rejRows = d.proof ? Object.entries(d.proof.rejectedAttempts).map(([k, t]) =>
-    `<tr><td>${k}</td><td colspan="2">rejected in simulation — contract error #${t.contractErrorCode} (${t.contractError})</td></tr>`).join("") : "";
+    `<tr><td>${esc(k)}</td><td colspan="2">rejected in simulation, no tx hash — contract error #${esc(t.contractErrorCode)} (${esc(t.contractError)})</td></tr>`).join("") : "";
+  const revokeCmd = `stellar contract invoke --id ${d.mandateContract} --network testnet --source <owner> -- revoke`;
+  document.getElementById("freshness").textContent = live ? "LIVE RPC" : "SNAPSHOT";
+  document.getElementById("freshness").className = "pill " + (live ? "live" : "snapshot");
   document.getElementById("app").innerHTML = `
-    <div class="card">
-      <h2>Live demo mandate</h2>
-      <p>Contract: <a href="${d.explorer}"><code>${d.mandateContract}</code></a><br>
-      Owner: <code>${d.owner}</code><br>
-      Agent: <code>${d.agent}</code><br>
-      Allowlisted merchant: <code>${d.merchant}</code><br>
-      Token: native XLM (SAC <code>${d.token}</code>)<br>
-      Per-call cap: ${xlm(d.perCallCap)} · Total cap: ${xlm(d.totalCap)} · Price per API call: ${xlm(d.price)}<br>
-      Expiry: ${new Date(d.expiryUnix * 1000).toISOString()} · Revoked: ${d.revoked}</p>
-      <p>Spent ${xlm(d.spent)} of ${xlm(d.totalCap)} total cap · contract balance ${xlm(d.balance)}</p>
-      <div class="bar"><div style="width:${spentPct}%"></div></div>
-      <p class="muted">Snapshot generated ${d.generatedAt}. For live state, open the contract on the explorer
-      or call <code>status()</code> — this page does not fake live data.</p>
+    <div class="grid">
+      <div class="stat"><div class="label">Per-call cap</div><div class="value">${xlm(d.perCallCap)}</div></div>
+      <div class="stat"><div class="label">Total cap</div><div class="value">${xlm(d.totalCap)}</div></div>
+      <div class="stat"><div class="label">Spent</div><div class="value">${xlm(d.spent)}</div></div>
+      <div class="stat"><div class="label">Remaining</div><div class="value">${xlm(remaining)}</div></div>
     </div>
     <div class="card">
-      <h2>How revoke works</h2>
-      <p>The owner calls <code>revoke()</code> — every later <code>pay()</code> reverts with
-      <code>Revoked</code> — then <code>withdraw()</code> returns the unspent balance.
-      Maximum loss is always the amount pre-funded, further bounded by the caps.</p>
+      <h2>Demo mandate (${live ? "live RPC state" : "snapshot"})</h2>
+      <p>Contract: <a href="${esc(d.explorer)}"><code>${esc(d.mandateContract)}</code></a><br>
+      Owner: <code>${esc(d.owner)}</code><br>
+      Agent client: <code>${esc(d.agent)}</code><br>
+      Allowlisted merchant: <code>${esc(d.merchant)}</code><br>
+      Token: native XLM (SAC <code>${esc(d.token)}</code>) · Price per API call: ${xlm(d.price)}<br>
+      Expiry: ${esc(new Date(d.expiryUnix * 1000).toISOString())} ·
+      Revoked: ${d.revoked ? '<span class="revoked">yes</span>' : "no"} ·
+      Contract balance: ${xlm(d.balance)}</p>
+      <p>Total spent ${xlm(d.spent)} of ${xlm(d.totalCap)}</p>
+      <div class="bar"><div style="width:${pct(d.spent, d.totalCap)}%"></div></div>
+      ${d.epochCap ? `<p>Epoch spent ${xlm(d.epochSpent ?? 0)} of ${xlm(d.epochCap)} per ${esc(d.epochSeconds)}s window</p>
+      <div class="bar epoch"><div style="width:${pct(d.epochSpent ?? 0, d.epochCap)}%"></div></div>` : ""}
+      <p class="muted">${live
+        ? "Live state read just now via Stellar RPC simulation of status() (read-only, no key). Snapshot fallback generated " + esc(d.generatedAt) + "."
+        : "Snapshot generated " + esc(d.generatedAt) + ". Live RPC read unavailable in this browser session; open the contract on the explorer for current state."}</p>
+    </div>
+    <div class="card">
+      <h2>Revoke (owner only)</h2>
+      <p>There is no revoke button here: revoking needs the owner's key.
+      The owner runs this command; every later <code>pay()</code> reverts
+      with <code>Revoked</code>, then <code>withdraw()</code> returns the
+      unspent balance.</p>
+      <pre id="revoke-cmd">${esc(revokeCmd)}</pre>
+      <button id="copy-revoke" type="button">Copy revoke command</button>
+    </div>
+    <div class="card">
+      <h2>Attack simulation (no keys, nothing submitted)</h2>
+      <p>These buttons simulate <code>pay()</code> against the demo mandate
+      via Stellar RPC <code>simulateTransaction</code>. Simulation only:
+      no transaction is signed or submitted, and reverts have no tx hash.</p>
+      <button type="button" data-attack="over_cap">Simulate over-cap pay (100 XLM)</button>
+      <button type="button" data-attack="non_allowlisted">Simulate stranger pay</button>
+      <pre id="attack-out">Pick an attack to simulate.</pre>
     </div>
     <div class="card">
       <h2>Proof mandate transactions (separate contract, ends revoked + withdrawn)</h2>
       <table><tr><th>Step</th><th>Tx</th><th>What it proves</th></tr>${txRows}${rejRows}</table>
     </div>`;
+  document.getElementById("copy-revoke").addEventListener("click", () =>
+    navigator.clipboard?.writeText(revokeCmd));
+  document.querySelectorAll("[data-attack]").forEach((btn) =>
+    btn.addEventListener("click", () => simulateAttack(d, btn.dataset.attack)));
+}
+
+let sdkPromise;
+function loadSdk() {
+  sdkPromise ??= import("https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm");
+  return sdkPromise;
+}
+
+async function simulateAttack(d, kind) {
+  const out = document.getElementById("attack-out");
+  out.textContent = "Simulating " + kind + " (no tx will be submitted)…";
+  try {
+    const sdk = await loadSdk();
+    const server = new sdk.rpc.Server("https://soroban-testnet.stellar.org");
+    const account = await server.getAccount(d.agent);
+    const merchant = kind === "over_cap" ? d.merchant : "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+    const amount = kind === "over_cap" ? 1000000000n : 10000000n;
+    const tx = new sdk.TransactionBuilder(account, {
+      fee: sdk.BASE_FEE, networkPassphrase: sdk.Networks.TESTNET,
+    }).addOperation(new sdk.Contract(d.mandateContract).call(
+      "pay",
+      new sdk.Address(merchant).toScVal(),
+      sdk.nativeToScVal(amount, { type: "i128" }),
+      sdk.nativeToScVal("req-attack-sim"),
+    )).setTimeout(30).build();
+    const sim = await server.simulateTransaction(tx);
+    out.textContent = sdk.rpc.Api.isSimulationError(sim)
+      ? "Simulation reverted as expected (no tx submitted, no hash): " + sim.error
+      : "Simulation succeeded — unexpected; mandate would allow this payment.";
+  } catch (e) {
+    out.textContent = "Simulation unavailable in this browser session: " + e.message;
+  }
+}
+
+async function liveStatus(d) {
+  // Read-only status() simulation via Stellar RPC. No key is used or
+  // needed; the agent address from the snapshot is only the simulation
+  // source account. Any failure falls back to the labelled snapshot.
+  const sdk = await loadSdk();
+  const server = new sdk.rpc.Server("https://soroban-testnet.stellar.org");
+  const account = await server.getAccount(d.agent);
+  const tx = new sdk.TransactionBuilder(account, {
+    fee: sdk.BASE_FEE, networkPassphrase: sdk.Networks.TESTNET,
+  }).addOperation(new sdk.Contract(d.mandateContract).call("status"))
+    .setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (sdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return sdk.scValToNative(sim.result.retval);
+}
+
+fetch("data.json").then(r => r.json()).then(async (d) => {
+  render(d, false);
+  try {
+    const st = await liveStatus(d);
+    render({
+      ...d,
+      spent: st.spent.toString(),
+      balance: st.balance.toString(),
+      revoked: st.revoked,
+      epochSpent: st.epoch_spent?.toString(),
+      epochCap: st.config?.epoch_cap?.toString() ?? d.epochCap,
+      epochSeconds: st.config?.epoch_seconds?.toString() ?? d.epochSeconds,
+      perCallCap: st.config?.per_call_cap?.toString() ?? d.perCallCap,
+      totalCap: st.config?.total_cap?.toString() ?? d.totalCap,
+    }, true);
+  } catch (e) {
+    console.warn("live RPC read failed, showing snapshot:", e);
+  }
 }).catch(e => document.getElementById("app").textContent = "Could not load data.json: " + e);
 </script>
 </body>

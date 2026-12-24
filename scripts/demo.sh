@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# One-command demo: merchant up, agent hits 402, pays via mandate, retries.
+# Demo after one-time setup: merchant up, agent client hits 402, pays
+# via mandate, retries. Setup first (README): npm install +
+# bash scripts/deploy-and-proof.sh
 # One-time setup first (see README): stellar CLI + cargo + node, npm install,
 # bash scripts/deploy-and-proof.sh
 set -euo pipefail

@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { nativeToScVal } from "@stellar/stellar-sdk";
 import { invokeContract, simulateContract } from "../app/invoke.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -12,23 +12,24 @@ const env = process.env;
 const XLM = 10_000_000n;
 const TOKEN = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const contractId = env.CONTRACT_ID;
-const addr = (a) => new Address(a).toScVal();
 const i128 = (n) => nativeToScVal(BigInt(n), { type: "i128" });
-const expiry = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
-
-const init = await invokeContract({
-  secret: env.OWNER_SECRET, contractId, fn: "init",
-  args: [
-    addr(env.OWNER_ADDR), addr(env.AGENT_ADDR), addr(TOKEN),
-    i128(2n * XLM), i128(5n * XLM),
-    xdr.ScVal.scvVec([addr(env.MERCHANT_ADDR)]),
-    nativeToScVal(BigInt(expiry), { type: "u64" }),
-  ],
-});
+const expiry = Number(env.EXPIRY_UNIX);
+// Constructor already initialized the mandate at deploy; assert it.
+const cfgSim = await simulateContract({ secret: env.OWNER_SECRET, contractId, fn: "config" });
+if (!cfgSim.ok) throw new Error(`config() failed: ${cfgSim.error}`);
+const cfg = cfgSim.returnValue;
+if (cfg.owner !== env.OWNER_ADDR || cfg.agent !== env.AGENT_ADDR || String(cfg.expiry) !== String(expiry)) {
+  throw new Error(`constructor config mismatch: ${JSON.stringify(cfg, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`);
+}
+const init = { hash: null };
+if (env.DEPLOY_JSON && existsSync(env.DEPLOY_JSON)) {
+  init.hash = JSON.parse(readFileSync(env.DEPLOY_JSON, "utf8")).createTx ?? null;
+}
+console.log("constructor config asserted on-chain");
 const deposit = await invokeContract({
   secret: env.OWNER_SECRET, contractId, fn: "deposit", args: [i128(10n * XLM)],
 });
-console.log(`demo mandate init: ${init.hash}`);
+console.log(`demo mandate create (constructor init): ${init.hash}`);
 console.log(`demo mandate deposit: ${deposit.hash}`);
 
 const deployment = {
@@ -41,6 +42,8 @@ const deployment = {
   price: XLM.toString(),
   perCallCap: (2n * XLM).toString(),
   totalCap: (5n * XLM).toString(),
+  epochCap: (3n * XLM).toString(),
+  epochSeconds: 86400,
   expiryUnix: expiry,
   explorer: `https://stellar.expert/explorer/testnet/contract/${contractId}`,
 };
@@ -53,6 +56,8 @@ const dash = {
   generatedAt: new Date().toISOString(),
   ...deployment,
   spent: status.returnValue.spent.toString(),
+  epochSpent: status.returnValue.epoch_spent?.toString() ?? "0",
+  epochStart: Number(status.returnValue.epoch_start ?? 0),
   balance: status.returnValue.balance.toString(),
   revoked: status.returnValue.revoked,
   proof: existsSync(join(root, "TESTNET_PROOF.json"))
@@ -66,7 +71,7 @@ if (dash.proof) {
   dash.proof.demoMandate = {
     ...deployment,
     note: "Live demo mandate (not revoked). The proof mandate above ends revoked + withdrawn; this one backs deployment.json, the dashboard and scripts/demo.sh.",
-    initTx: init.hash,
+    createTx: init.hash,
     depositTx: deposit.hash,
   };
   writeFileSync(join(root, "TESTNET_PROOF.json"), JSON.stringify(dash.proof, null, 2));

@@ -32,12 +32,16 @@ deploy() {
   WASM_PATH="$WASM" node scripts/deploy.mjs
 }
 
-echo "== deploying proof mandate =="
+echo "== deploying proof mandate (constructor init, 7-day expiry) =="
+export EXPIRY_UNIX=$(( $(date +%s) + 7 * 24 * 3600 ))
+export DEPLOY_JSON=/tmp/leash402-proof-deploy.json
 export CONTRACT_ID=$(deploy)
 echo "proof mandate: $CONTRACT_ID"
 node scripts/proof.mjs
 
-echo "== deploying live demo mandate =="
+echo "== deploying live demo mandate (constructor init, 30-day expiry) =="
+export EXPIRY_UNIX=$(( $(date +%s) + 30 * 24 * 3600 ))
+export DEPLOY_JSON=/tmp/leash402-demo-deploy.json
 export CONTRACT_ID=$(deploy)
 echo "demo mandate: $CONTRACT_ID"
 node scripts/setup-demo.mjs
